@@ -1,26 +1,25 @@
 package com.example.addon;
 
 import com.example.addon.modules.AntiTrap;
-import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
 import meteordevelopment.meteorclient.systems.modules.Category;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import org.slf4j.Logger;
 
 public class AddonTemplate extends MeteorAddon {
-    public static final Logger LOG = LogUtils.getLogger();
-    public static final Category CATEGORY = new Category("AntiTrap");
+    // Kept for the existing PvPBase source file; the category is not registered
+    // because this AntiTrap build currently ships only the Movement module.
+    public static final Category CATEGORY = new Category("PvP");
+    public static final Category MOVEMENT_CATEGORY = new Category("Movement");
 
     @Override
     public void onInitialize() {
-        LOG.info("Initializing AntiTrap addon");
         Modules.get().add(new AntiTrap());
     }
 
     @Override
     public void onRegisterCategories() {
-        Modules.registerCategory(CATEGORY);
+        Modules.registerCategory(MOVEMENT_CATEGORY);
     }
 
     @Override

@@ -1,23 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "antitrap",
+  "id": "pt-antitrap",
   "version": "${version}",
-  "name": "AntiTrap",
-  "description": "Meteor addon that attempts to escape when the player is trapped.",
+  "name": "PT AntiTrap",
+  "description": "Movement-based trap detection and configurable escape assistance for Meteor Client.",
   "authors": ["minhphet618-svg"],
   "contact": {
-    "sources": "https://github.com/minhphet618-svg/antitrap-all"
+    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/antitrap-movement"
   },
   "environment": "client",
   "entrypoints": {
     "meteor": ["com.example.addon.AddonTemplate"]
   },
+  "mixins": [
+    "pt-antitrap.mixins.json"
+  ],
   "custom": {
-    "meteor-client:color": "35,160,220",
+    "meteor-client:color": "80,170,255",
     "modmenu": {
-      "parent": {
-        "id": "meteor-client"
-      }
+      "parent": { "id": "meteor-client" }
     }
   },
   "depends": {
