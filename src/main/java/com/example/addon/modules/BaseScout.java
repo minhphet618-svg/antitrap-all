@@ -33,8 +33,8 @@ public class BaseScout extends Module {
 
     private final Setting<Integer> radius = sgScan.add(new IntSetting.Builder()
         .name("Bán kính quét")
-        .description("Phạm vi tính từ lúc bật module. Tìm khoang trống dưới lòng đất trong vùng 30x30.")
-        .defaultValue(5000).min(128).sliderMax(5000).build());
+        .description("Giới hạn quãng đường tính từ lúc bật. Quét chunk theo đường di chuyển, kể cả chunk đi lướt qua.")
+        .defaultValue(10000).min(128).sliderMax(100000).build());
 
     private final Setting<Integer> scoreLimit = sgScan.add(new IntSetting.Builder()
         .name("Độ thoáng tối thiểu")
@@ -98,24 +98,10 @@ public class BaseScout extends Module {
         }
 
         if (cx != lastChunkX || cz != lastChunkZ) {
+            if (lastChunkX == Integer.MIN_VALUE) scanChunk(cx, cz);
+            else scanTravelledChunks(lastChunkX, lastChunkZ, cx, cz);
             lastChunkX = cx;
             lastChunkZ = cz;
-            int dx = (cx << 4) + 8 - originX;
-            int dz = (cz << 4) + 8 - originZ;
-            if ((long) dx * dx + (long) dz * dz <= (long) radius.get() * radius.get()) {
-                WorldChunk chunk = mc.world.getChunk(cx, cz);
-                Candidate candidate = evaluate(chunk, cx, cz);
-                scanned.put(chunkKey(cx, cz), candidate);
-                rebuildRanking();
-                if (showDetails.get()) {
-                    if (candidate.rejected) {
-                        info("Bo chunk [%d,%d]: %s", cx, cz, candidate.reason);
-                    } else {
-                        info("Tim thay khoang ngam chunk [%d,%d] | Y=%d | thoang %d/64",
-                            cx, cz, candidate.y, candidate.clearSamples);
-                    }
-                }
-            }
         }
 
         if (bestCandidates.isEmpty()) return;
@@ -141,15 +127,49 @@ public class BaseScout extends Module {
         }
     }
 
+    // Scan every chunk crossed between the previous and current player positions.
+    private void scanTravelledChunks(int x0, int z0, int x1, int z1) {
+        int dx = Math.abs(x1 - x0);
+        int dz = Math.abs(z1 - z0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sz = z0 < z1 ? 1 : -1;
+        int err = dx - dz;
+        int x = x0;
+        int z = z0;
+        while (true) {
+            scanChunk(x, z);
+            if (x == x1 && z == z1) break;
+            int twiceErr = err * 2;
+            if (twiceErr > -dz) { err -= dz; x += sx; }
+            if (twiceErr < dx) { err += dx; z += sz; }
+        }
+    }
+
+    private void scanChunk(int cx, int cz) {
+        int dx = (cx << 4) + 8 - originX;
+        int dz = (cz << 4) + 8 - originZ;
+        if ((long) dx * dx + (long) dz * dz > (long) radius.get() * radius.get()) return;
+        if (scanned.containsKey(chunkKey(cx, cz))) return;
+        WorldChunk chunk = mc.world.getChunk(cx, cz);
+        Candidate candidate = evaluate(chunk, cx, cz);
+        scanned.put(chunkKey(cx, cz), candidate);
+        rebuildRanking();
+        if (showDetails.get()) {
+            if (candidate.rejected) info("Bo chunk [%d,%d]: %s", cx, cz, candidate.reason);
+            else info("Tim thay khoang ngam chunk [%d,%d] | Y=%d | thoang %d/64",
+                cx, cz, candidate.y, candidate.clearSamples);
+        }
+    }
+
     private Candidate evaluate(WorldChunk chunk, int cx, int cz) {
         // Quet vung 30x30 quanh tam chunk. Moi diem tim mot khoang rong
         // nam sau mat dat it nhat 8 block, co nen cung va 4 block chieu cao.
         int[][] offsets = new int[64][2];
         int index = 0;
-        for (int x = -14; x <= 14; x += 4) {
-            for (int z = -14; z <= 14; z += 4) {
-                offsets[index][0] = 8 + x;
-                offsets[index][1] = 8 + z;
+        for (int x = 1; x <= 15; x += 2) {
+            for (int z = 1; z <= 15; z += 2) {
+                offsets[index][0] = x;
+                offsets[index][1] = z;
                 index++;
             }
         }
