@@ -5,7 +5,6 @@ import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.ButtonSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
@@ -61,8 +60,6 @@ public class BaseGuard extends Module {
 
     public BaseGuard() {
         super(AddonTemplate.CATEGORY, "base-guard", "Tự kiểm tra dấu hiệu A-G trong base của anh theo các tiêu chí scanner đã cung cấp.");
-        render.add(new ButtonSetting.Builder().name("In báo cáo ngay").description("In số dấu hiệu theo từng chunk đã quét.")
-            .onClick(this::printReport).build());
     }
 
     @Override
@@ -113,7 +110,7 @@ public class BaseGuard extends Module {
         marks.removeIf(m -> m.chunkX == cx && m.chunkZ == cz);
         int[] tally = new int[7];
         int bottom = mc.world.getBottomY();
-        int top = mc.world.getTopY();
+        int top = mc.world.getBottomY() + mc.world.getHeight();
         BlockPos.Mutable pos = new BlockPos.Mutable();
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             for (int y = bottom; y < top; y++) {
@@ -138,7 +135,7 @@ public class BaseGuard extends Module {
         if (placed.get() && ((id.contains("deepslate") && pos.getY() < 20) || id.equals("obsidian") && pos.getY() < 20 ||
             id.equals("cobblestone") && pos.getY() < 0 || id.contains("stairs") && pos.getY() < 0 ||
             id.equals("end_stone") && mc.world.getRegistryKey().getValue().getPath().equals("the_nether"))) return 1;
-        if (dig.get() && state.isAir() && pos.getY() < mc.world.getTopY() - 5) {
+        if (dig.get() && state.isAir() && pos.getY() < mc.world.getBottomY() + mc.world.getHeight() - 5) {
             BlockState below = chunk.getBlockState(pos.down());
             BlockState above = chunk.getBlockState(pos.up());
             if (below.isAir() && above.isAir()) return 2;
