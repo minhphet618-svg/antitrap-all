@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "id": "pt-antitrap",
+  "id": "pho-gphu-antitrap",
   "version": "${version}",
-  "name": "PT AntiTrap",
-  "description": "Movement-based trap detection and configurable escape assistance for Meteor Client.",
+  "name": "Pho GPhuAntiTrap",
+  "description": "Meteor Client trap-recovery module for Minecraft 1.21.11.",
   "authors": ["minhphet618-svg"],
   "contact": {
-    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/antitrap-movement"
+    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/pho-gphu-antitrap"
   },
   "environment": "client",
   "entrypoints": {
