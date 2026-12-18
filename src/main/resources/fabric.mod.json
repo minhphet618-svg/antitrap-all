@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "timbaseantoan",
+  "id": "phongphunecon",
   "version": "${version}",
-  "name": "TimBaseAntoan",
-  "description": "A Meteor Client addon with basic chunk inspection tools for base-location scouting.",
+  "name": "PhongPhuNecon",
+  "description": "A Meteor Client addon with underground base-location scouting tools for Meteor Client.",
   "authors": [
     "minhphet618-svg"
   ],
