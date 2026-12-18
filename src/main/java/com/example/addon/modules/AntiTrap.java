@@ -17,48 +17,58 @@ import net.minecraft.class_1268;
 import net.minecraft.class_1802;
 
 /**
- * AntiTrap: detects sustained collision with almost no movement, then attempts
- * an Ender Pearl escape. A configurable lobby command is an optional fallback.
+ * Movement-oriented AntiTrap state machine.
+ *
+ * Detection requires sustained collision plus near-zero position change.
+ * Recovery is attempted with a hotbar Ender Pearl; a server lobby command is
+ * an optional, server-dependent fallback.
  */
 public class AntiTrap extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
     private final Setting<Integer> stuckTicks = sgGeneral.add(new IntSetting.Builder()
         .name("stuck-ticks")
-        .description("Ticks of sustained collision and near-zero movement before attempting escape.")
+        .description("Continuous collision and near-zero movement required before escape.")
         .defaultValue(8).range(3, 40).sliderRange(3, 20).build());
 
     private final Setting<Integer> pearlCooldown = sgGeneral.add(new IntSetting.Builder()
         .name("pearl-cooldown")
-        .description("Minimum ticks between pearl attempts.")
-        .defaultValue(40).range(10, 160).sliderRange(10, 80).build());
+        .description("Minimum ticks between Ender Pearl attempts.")
+        .defaultValue(40).range(10, 200).sliderRange(10, 100).build());
+
+    private final Setting<Boolean> autoPearl = sgGeneral.add(new BoolSetting.Builder()
+        .name("auto-pearl")
+        .description("Automatically use an Ender Pearl when a trap is detected.")
+        .defaultValue(true).build());
 
     private final Setting<Boolean> returnToLobby = sgGeneral.add(new BoolSetting.Builder()
         .name("return-to-lobby")
-        .description("Send the configured lobby command if escape does not work.")
+        .description("Send a configured server command if the pearl escape does not free you.")
         .defaultValue(false).build());
 
     private final Setting<Integer> lobbyDelay = sgGeneral.add(new IntSetting.Builder()
         .name("lobby-delay")
-        .description("Ticks to wait after a pearl attempt before using the lobby command.")
+        .description("Ticks to wait for the pearl escape before sending the lobby command.")
         .defaultValue(80).range(20, 300).sliderRange(20, 160)
         .visible(returnToLobby::get).build());
 
     private final Setting<String> lobbyCommand = sgGeneral.add(new StringSetting.Builder()
         .name("lobby-command")
-        .description("Server command such as /lobby or /hub.")
+        .description("Server command, for example /lobby or /hub.")
         .defaultValue("/lobby").visible(returnToLobby::get).build());
 
-    private int collisionTicks;
-    private int pearlCooldownTicks;
+    private int stuckCounter;
+    private int pearlCooldownCounter;
     private int lobbyCountdown;
-    private boolean waitingForLobby;
-    private double lastX, lastY, lastZ;
+    private boolean waitingForRecovery;
+    private double lastX;
+    private double lastY;
+    private double lastZ;
     private boolean hasLastPosition;
 
     public AntiTrap() {
-        super(AddonTemplate.ANTITRAP_CATEGORY, "anti-trap",
-            "Attempts an Ender Pearl escape when collision keeps you stuck; optional lobby fallback.");
+        super(AddonTemplate.MOVEMENT_CATEGORY, "anti-trap",
+            "Detects being stuck, attempts a pearl escape, and optionally falls back to a lobby command.");
     }
 
     @Override
@@ -72,18 +82,24 @@ public class AntiTrap extends Module {
     }
 
     private void resetState() {
-        collisionTicks = 0;
-        pearlCooldownTicks = 0;
+        stuckCounter = 0;
+        pearlCooldownCounter = 0;
         lobbyCountdown = 0;
-        waitingForLobby = false;
+        waitingForRecovery = false;
         hasLastPosition = false;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1761 == null) return;
-        if (pearlCooldownTicks > 0) pearlCooldownTicks--;
+        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1761 == null) {
+            resetState();
+            return;
+        }
 
+        if (pearlCooldownCounter > 0) pearlCooldownCounter--;
+
+        // Verified 1.21.11 intermediary fields on Entity:
+        // field_5976 = horizontalCollision, field_5992 = verticalCollision.
         boolean colliding = mc.field_1724.field_5976 || mc.field_1724.field_5992;
         double x = mc.field_1724.method_23317();
         double y = mc.field_1724.method_23318();
@@ -99,32 +115,41 @@ public class AntiTrap extends Module {
         lastZ = z;
         hasLastPosition = true;
 
-        if (colliding && notMoving) collisionTicks++;
-        else if (!colliding || !notMoving) collisionTicks = 0;
+        if (colliding && notMoving) stuckCounter++;
+        else stuckCounter = 0;
 
-        if (waitingForLobby) {
-            if (!colliding && !notMoving) {
-                waitingForLobby = false;
+        if (waitingForRecovery) {
+            // Cancel the fallback as soon as movement resumes.
+            if (!colliding || !notMoving) {
+                waitingForRecovery = false;
                 lobbyCountdown = 0;
-                collisionTicks = 0;
+                stuckCounter = 0;
+                info("Movement restored; lobby fallback cancelled.");
                 return;
             }
+
             if (lobbyCountdown > 0) lobbyCountdown--;
             if (lobbyCountdown == 0 && returnToLobby.get()) {
                 sendLobbyCommand();
-                waitingForLobby = false;
+                waitingForRecovery = false;
             }
             return;
         }
 
-        if (collisionTicks < stuckTicks.get() || pearlCooldownTicks > 0) return;
+        if (stuckCounter < stuckTicks.get() || pearlCooldownCounter > 0) return;
+
+        if (!autoPearl.get()) {
+            warning("Trap detected. Auto Pearl is disabled.");
+            stuckCounter = 0;
+            return;
+        }
 
         FindItemResult pearl = InvUtils.findInHotbar(class_1802.field_8634);
         if (!pearl.found()) {
-            warning("No Ender Pearl found in hotbar.");
-            if (returnToLobby.get()) sendLobbyCommand();
-            collisionTicks = 0;
-            pearlCooldownTicks = pearlCooldown.get();
+            warning("Trap detected, but no Ender Pearl is available in the hotbar.");
+            beginLobbyFallback();
+            pearlCooldownCounter = pearlCooldown.get();
+            stuckCounter = 0;
             return;
         }
 
@@ -140,20 +165,27 @@ public class AntiTrap extends Module {
             }
         });
 
-        info("Trap detected: Ender Pearl attempt requested.");
-        collisionTicks = 0;
-        pearlCooldownTicks = pearlCooldown.get();
+        info("Trap detected: Ender Pearl escape attempted.");
+        stuckCounter = 0;
+        pearlCooldownCounter = pearlCooldown.get();
+        beginLobbyFallback();
+    }
 
-        if (returnToLobby.get()) {
-            waitingForLobby = true;
-            lobbyCountdown = lobbyDelay.get();
-        }
+    private void beginLobbyFallback() {
+        if (!returnToLobby.get()) return;
+        waitingForRecovery = true;
+        lobbyCountdown = lobbyDelay.get();
     }
 
     private void sendLobbyCommand() {
         String command = lobbyCommand.get().trim();
-        if (command.isEmpty()) return;
+        if (command.isEmpty()) {
+            warning("Lobby command is empty; no command was sent.");
+            return;
+        }
+
+        if (!command.startsWith("/")) command = "/" + command;
         ChatUtils.sendPlayerMsg(command);
-        info("Sent lobby command: %s", command);
+        info("Lobby command sent: %s", command);
     }
 }
