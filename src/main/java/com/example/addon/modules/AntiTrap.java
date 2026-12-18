@@ -13,50 +13,53 @@ import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Items;
+
+// Minecraft 1.21.11 intermediary names only:
+// class_310 = MinecraftClient, class_1802 = Items, class_1268 = Hand.
+import net.minecraft.class_1268;
+import net.minecraft.class_1802;
 
 public class AntiTrap extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
     private final Setting<Integer> stuckTicksSetting = sgGeneral.add(new IntSetting.Builder()
         .name("stuck-ticks")
-        .description("How many ticks of wall collision before trying to escape.")
-        .defaultValue(12)
-        .range(3, 60)
-        .sliderRange(3, 30)
+        .description("Ticks of continuous collision before attempting an escape.")
+        .defaultValue(8)
+        .range(3, 40)
+        .sliderRange(3, 20)
         .build()
     );
 
     private final Setting<Integer> retryDelay = sgGeneral.add(new IntSetting.Builder()
         .name("pearl-cooldown")
-        .description("Ticks to wait before another Ender Pearl attempt.")
-        .defaultValue(80)
-        .range(20, 200)
-        .sliderRange(20, 120)
+        .description("Delay between Ender Pearl attempts.")
+        .defaultValue(40)
+        .range(10, 160)
+        .sliderRange(10, 80)
         .build()
     );
 
     private final Setting<Boolean> returnToLobby = sgGeneral.add(new BoolSetting.Builder()
         .name("return-to-lobby")
-        .description("Send the configured lobby command if the pearl does not free you.")
+        .description("Send a lobby command if the pearl attempt does not release you.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Integer> lobbyDelay = sgGeneral.add(new IntSetting.Builder()
         .name("lobby-delay")
-        .description("Ticks to wait after throwing a pearl before trying the lobby command.")
-        .defaultValue(100)
+        .description("Ticks to wait after using a pearl before sending the lobby command.")
+        .defaultValue(80)
         .range(20, 300)
-        .sliderRange(20, 200)
+        .sliderRange(20, 160)
         .visible(returnToLobby::get)
         .build()
     );
 
     private final Setting<String> lobbyCommand = sgGeneral.add(new StringSetting.Builder()
         .name("lobby-command")
-        .description("Server command used as a fallback. Change it if your server uses another command.")
+        .description("Server lobby command, for example /lobby or /hub.")
         .defaultValue("/lobby")
         .visible(returnToLobby::get)
         .build()
@@ -66,51 +69,71 @@ public class AntiTrap extends Module {
     private int pearlCooldownTicks;
     private int lobbyCountdown;
     private boolean waitingForLobby;
+    private double lastX;
+    private double lastY;
+    private double lastZ;
+    private boolean hasLastPosition;
 
     public AntiTrap() {
-        super(AddonTemplate.CATEGORY, "anti-trap", "Attempts to throw an Ender Pearl when wall collision keeps you trapped, then optionally sends a lobby command.");
+        super(AddonTemplate.CATEGORY, "anti-trap", "Attempts an Ender Pearl escape when collision keeps you stuck; can fall back to a lobby command.");
     }
 
     @Override
     public void onActivate() {
-        collisionTicks = 0;
-        pearlCooldownTicks = 0;
-        lobbyCountdown = 0;
-        waitingForLobby = false;
+        resetState();
     }
 
     @Override
     public void onDeactivate() {
+        resetState();
+    }
+
+    private void resetState() {
         collisionTicks = 0;
+        pearlCooldownTicks = 0;
         lobbyCountdown = 0;
         waitingForLobby = false;
+        hasLastPosition = false;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1761 == null) return;
 
         if (pearlCooldownTicks > 0) pearlCooldownTicks--;
 
-        // Only treat actual horizontal collision as a trap. This avoids throwing pearls
-        // just because the player is standing still or opening a menu.
-        if (mc.player.horizontalCollision) collisionTicks++;
-        else collisionTicks = 0;
+        // Intermediary mappings verified for 1.21.11:
+        // Entity.field_5976 = horizontalCollision, field_5992 = verticalCollision.
+        boolean colliding = mc.field_1724.field_5976 || mc.field_1724.field_5992;
+        double x = mc.field_1724.method_23317();
+        double y = mc.field_1724.method_23318();
+        double z = mc.field_1724.method_23321();
+
+        boolean notMoving = hasLastPosition
+            && Math.abs(x - lastX) < 0.002
+            && Math.abs(y - lastY) < 0.002
+            && Math.abs(z - lastZ) < 0.002;
+
+        lastX = x;
+        lastY = y;
+        lastZ = z;
+        hasLastPosition = true;
+
+        if (colliding && notMoving) collisionTicks++;
+        else if (!colliding) collisionTicks = 0;
+        else collisionTicks = Math.max(0, collisionTicks - 1);
 
         if (waitingForLobby) {
-            if (!mc.player.horizontalCollision) {
+            if (!colliding && !notMoving) {
                 waitingForLobby = false;
                 lobbyCountdown = 0;
+                collisionTicks = 0;
                 return;
             }
 
             if (lobbyCountdown > 0) lobbyCountdown--;
             if (lobbyCountdown == 0 && returnToLobby.get()) {
-                String command = lobbyCommand.get().trim();
-                if (!command.isEmpty()) {
-                    ChatUtils.sendPlayerMsg(command);
-                    info("Pearl did not free you. Sent lobby command: %s", command);
-                }
+                sendLobbyCommand();
                 waitingForLobby = false;
             }
             return;
@@ -118,36 +141,41 @@ public class AntiTrap extends Module {
 
         if (collisionTicks < stuckTicksSetting.get() || pearlCooldownTicks > 0) return;
 
-        FindItemResult pearl = InvUtils.findInHotbar(Items.ENDER_PEARL);
+        FindItemResult pearl = InvUtils.findInHotbar(class_1802.field_8634);
         if (!pearl.found()) {
-            if (returnToLobby.get()) {
-                ChatUtils.sendPlayerMsg(lobbyCommand.get());
-                warning("No Ender Pearl in hotbar/offhand. Tried the lobby command.");
-            } else {
-                warning("No Ender Pearl in hotbar or offhand.");
-            }
+            warning("No Ender Pearl found in hotbar/offhand.");
+            if (returnToLobby.get()) sendLobbyCommand();
             collisionTicks = 0;
             pearlCooldownTicks = retryDelay.get();
             return;
         }
 
-        // Keep the player's current aim: point the camera toward a safe open spot before
-        // enabling this module. The addon cannot know server-side world borders or safe landings.
-        Rotations.rotate(mc.player.getYRot(), mc.player.getXRot(), () -> {
+        float yaw = mc.field_1724.method_36454();
+        float pitch = mc.field_1724.method_36455();
+
+        Rotations.rotate(yaw, pitch, () -> {
             if (pearl.getHand() != null) {
-                mc.gameMode.useItem(mc.player, pearl.getHand());
+                mc.field_1761.method_2919(mc.field_1724, pearl.getHand());
             } else if (InvUtils.swap(pearl.slot(), true)) {
-                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                mc.field_1761.method_2919(mc.field_1724, class_1268.field_5808);
                 InvUtils.swapBack();
             }
         });
 
-        info("Trapped: attempted Ender Pearl escape.");
+        info("Trap detected: Ender Pearl use requested.");
         collisionTicks = 0;
         pearlCooldownTicks = retryDelay.get();
+
         if (returnToLobby.get()) {
             waitingForLobby = true;
             lobbyCountdown = lobbyDelay.get();
         }
+    }
+
+    private void sendLobbyCommand() {
+        String command = lobbyCommand.get().trim();
+        if (command.isEmpty()) return;
+        ChatUtils.sendPlayerMsg(command);
+        info("Sent lobby command: %s", command);
     }
 }
