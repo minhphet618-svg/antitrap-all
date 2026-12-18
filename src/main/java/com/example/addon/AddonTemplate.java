@@ -1,6 +1,6 @@
 package com.example.addon;
 
-import com.example.addon.modules.BaseScout;
+import com.example.addon.modules.BaseGuard;
 import com.example.addon.modules.EdgeTrapGuard;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
@@ -16,7 +16,7 @@ public class AddonTemplate extends MeteorAddon {
     @Override
     public void onInitialize() {
         LOG.info("Initializing PhongPhuNecon");
-        Modules.get().add(new BaseScout());
+        Modules.get().add(new BaseGuard());
         Modules.get().add(new EdgeTrapGuard());
     }
 
