@@ -21,12 +21,12 @@ import java.util.Collection;
 import java.util.Locale;
 
 public class BaseScout extends Module {
-    private final SettingGroup sgScan = settings.createGroup("Scan");
-    private final SettingGroup sgRender = settings.createGroup("Render");
+    private final SettingGroup sgScan = settings.createGroup("Quét chunk");
+    private final SettingGroup sgRender = settings.createGroup("Hiển thị");
 
     private final Setting<Integer> mediumThreshold = sgScan.add(new IntSetting.Builder()
-        .name("medium-threshold")
-        .description("Risk score at which a chunk becomes MEDIUM.")
+        .name("Ngưỡng trung bình")
+        .description("Điểm rủi ro để chunk được xếp loại TRUNG BÌNH.")
         .defaultValue(3)
         .min(1)
         .sliderMax(20)
@@ -34,8 +34,8 @@ public class BaseScout extends Module {
     );
 
     private final Setting<Integer> highThreshold = sgScan.add(new IntSetting.Builder()
-        .name("high-threshold")
-        .description("Risk score at which a chunk becomes HIGH.")
+        .name("Ngưỡng cao")
+        .description("Điểm rủi ro để chunk được xếp loại CAO.")
         .defaultValue(7)
         .min(2)
         .sliderMax(40)
@@ -43,22 +43,22 @@ public class BaseScout extends Module {
     );
 
     private final Setting<Boolean> showDetails = sgScan.add(new BoolSetting.Builder()
-        .name("chat-report")
-        .description("Print a detailed report when you enter a different chunk.")
+        .name("Thông báo chi tiết")
+        .description("Gửi báo cáo chi tiết khi bạn bước sang chunk khác.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Boolean> showOutline = sgRender.add(new BoolSetting.Builder()
-        .name("show-outline")
-        .description("Draw an outline around the chunk you are standing in.")
+        .name("Hiện viền chunk")
+        .description("Vẽ đường viền quanh chunk bạn đang đứng.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<SettingColor> color = sgRender.add(new ColorSetting.Builder()
-        .name("chunk-color")
-        .description("Color used to outline the chunk you are standing in.")
+        .name("Màu viền chunk")
+        .description("Màu đường viền của chunk hiện tại.")
         .defaultValue(Color.MAGENTA)
         .build()
     );
@@ -67,7 +67,7 @@ public class BaseScout extends Module {
     private int lastChunkZ = Integer.MIN_VALUE;
 
     public BaseScout() {
-        super(AddonTemplate.CATEGORY, "base-scout", "Scores the current chunk using block-entity counts and nearby storage-like blocks. This is a heuristic, not an anti-ESP guarantee.");
+        super(AddonTemplate.CATEGORY, "dò-căn-cứ", "Đánh giá chunk hiện tại dựa trên số lượng Block Entity và các khối lưu trữ gần nhau. Đây chỉ là ước lượng, không đảm bảo chống ESP.");
     }
 
     @EventHandler
@@ -132,10 +132,10 @@ public class BaseScout extends Module {
         int score = total + storageLike * 2 + (maxCluster >= 3 ? 2 : 0);
         int medium = mediumThreshold.get();
         int high = Math.max(medium + 1, highThreshold.get());
-        String risk = score >= high ? "HIGH" : score >= medium ? "MEDIUM" : "LOW";
+        String risk = score >= high ? "CAO" : score >= medium ? "TRUNG BÌNH" : "THẤP";
 
         if (showDetails.get()) {
-            info("Chunk [%d, %d] | block entities: %d | storage-like: %d | densest cluster: %d | score: %d | heuristic: %s",
+            info("Chunk [%d, %d] | Block Entity: %d | Khối lưu trữ: %d | Cụm dày nhất: %d | Điểm: %d | Mức rủi ro: %s",
                 chunkX, chunkZ, total, storageLike, maxCluster, score, risk);
         }
     }
