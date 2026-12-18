@@ -56,13 +56,13 @@ public class BaseScout extends Module {
         .name("Đánh dấu 5 khu vực tốt").defaultValue(true).build());
 
     private final Setting<SettingColor> bestFill = sgRender.add(new ColorSetting.Builder()
-        .name("Màu nền").defaultValue(new SettingColor(255, 0, 0, 45)).build());
+        .name("Màu nền khu xây được (xanh)").defaultValue(new SettingColor(0, 220, 70, 45)).build());
 
     private final Setting<SettingColor> bestLine = sgRender.add(new ColorSetting.Builder()
-        .name("Màu viền chunk").defaultValue(new SettingColor(255, 0, 0, 240)).build());
+        .name("Màu viền khu xây được (xanh)").defaultValue(new SettingColor(0, 255, 80, 240)).build());
 
     private final Setting<SettingColor> traceColor = sgRender.add(new ColorSetting.Builder()
-        .name("Màu trace").defaultValue(new SettingColor(255, 40, 40, 255)).build());
+        .name("Màu trace").defaultValue(new SettingColor(0, 255, 80, 255)).build());
 
     private final Map<Long, Candidate> scanned = new HashMap<>();
     private final List<Candidate> bestCandidates = new ArrayList<>();
@@ -72,7 +72,7 @@ public class BaseScout extends Module {
 
     public BaseScout() {
         super(AddonTemplate.CATEGORY, "tim-cho-xay-base",
-            "Tim khoang trong duoi long dat trong vung 30x30 va danh dau do chunk co the xay base.");
+            "Tim khoang trong duoi long dat trong vung 30x30 va danh dau xanh chunk co the xay base.");
     }
 
     @Override
