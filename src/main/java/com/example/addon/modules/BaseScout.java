@@ -72,7 +72,7 @@ public class BaseScout extends Module {
 
     public BaseScout() {
         super(AddonTemplate.CATEGORY, "tim-cho-xay-base",
-            "Tim khoang trong duoi long dat trong vung 30x30 va danh dau xanh chunk co the xay base.");
+            "ChunkBase: tim khoang trong duoi long dat va danh dau xanh khu vuc co the xay base.");
     }
 
     @Override
@@ -158,6 +158,7 @@ public class BaseScout extends Module {
         int bestY = mc.world.getBottomY() + 8;
         int bestFluids = Integer.MAX_VALUE;
         int bottom = mc.world.getBottomY() + 5;
+        int scanTop = mc.world.getTopY() - 6;
 
         // Tien hanh theo tung cao do de tim khoang ngầm co nhieu diem
         // cung nam tren mot mat san tuong doi dong deu.
