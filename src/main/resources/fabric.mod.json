@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "id": "antitrap",
+  "id": "pvpaddon",
   "version": "${version}",
-  "name": "AntiTrap",
-  "description": "Meteor addon that attempts to escape when the player is trapped.",
+  "name": "PvP Addon",
+  "description": "A Meteor Client PvP practice and utility addon.",
   "authors": ["minhphet618-svg"],
   "contact": {
-    "sources": "https://github.com/minhphet618-svg/antitrap-all"
+    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/pvp-addon"
   },
   "environment": "client",
   "entrypoints": {
     "meteor": ["com.example.addon.AddonTemplate"]
   },
   "custom": {
-    "meteor-client:color": "35,160,220",
+    "meteor-client:color": "220,70,70",
     "modmenu": {
       "parent": {
         "id": "meteor-client"
