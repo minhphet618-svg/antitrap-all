@@ -158,7 +158,9 @@ public class BaseScout extends Module {
         int bestY = mc.world.getBottomY() + 8;
         int bestFluids = Integer.MAX_VALUE;
         int bottom = mc.world.getBottomY() + 5;
-        int scanTop = mc.world.getTopY() - 6;
+        int centerX = (cx << 4) + 8;
+        int centerZ = (cz << 4) + 8;
+        int scanTop = mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, centerX, centerZ) - 6;
 
         // Tien hanh theo tung cao do de tim khoang ngầm co nhieu diem
         // cung nam tren mot mat san tuong doi dong deu.
