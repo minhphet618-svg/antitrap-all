@@ -1,23 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "pvpaddon",
+  "id": "pt-antitrap",
   "version": "${version}",
-  "name": "PvP Addon",
-  "description": "A Meteor Client PvP practice and utility addon.",
+  "name": "PT AntiTrap",
+  "description": "Movement-based trap detection and configurable escape assistance for Meteor Client.",
   "authors": ["minhphet618-svg"],
   "contact": {
-    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/pvp-addon"
+    "sources": "https://github.com/minhphet618-svg/antitrap-all/tree/antitrap-movement"
   },
   "environment": "client",
   "entrypoints": {
     "meteor": ["com.example.addon.AddonTemplate"]
   },
+  "mixins": [
+    "pt-antitrap.mixins.json"
+  ],
   "custom": {
-    "meteor-client:color": "220,70,70",
+    "meteor-client:color": "80,170,255",
     "modmenu": {
-      "parent": {
-        "id": "meteor-client"
-      }
+      "parent": { "id": "meteor-client" }
     }
   },
   "depends": {
