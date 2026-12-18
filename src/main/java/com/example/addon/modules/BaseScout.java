@@ -161,7 +161,7 @@ public class BaseScout extends Module {
 
         // Tien hanh theo tung cao do de tim khoang ngầm co nhieu diem
         // cung nam tren mot mat san tuong doi dong deu.
-        for (int y = bottom; y <= mc.world.getTopY() - 6; y += 2) {
+        for (int y = bottom; y <= scanTop; y += 2) {
             int clear = 0;
             int fluids = 0;
             int floorHits = 0;
