@@ -33,13 +33,13 @@ public class BaseScout extends Module {
 
     private final Setting<Integer> radius = sgScan.add(new IntSetting.Builder()
         .name("Bán kính quét")
-        .description("Phạm vi tính từ lúc bật module. Chỉ đánh giá chunk đã tải khi người chơi đi qua.")
+        .description("Phạm vi tính từ lúc bật module. Tìm khoang trống dưới lòng đất trong vùng 30x30.")
         .defaultValue(5000).min(128).sliderMax(5000).build());
 
     private final Setting<Integer> scoreLimit = sgScan.add(new IntSetting.Builder()
-        .name("Điểm tối đa")
-        .description("Chỉ đánh dấu khu vực đạt điểm này trở xuống; điểm thấp hơn tốt hơn.")
-        .defaultValue(45).min(5).sliderMax(200).build());
+        .name("Độ thoáng tối thiểu")
+        .description("Số điểm mẫu tối thiểu phải có khoang trống dưới lòng đất (trên 64).")
+        .defaultValue(48).min(16).sliderMax(64).build());
 
     private final Setting<Boolean> avoidFluids = sgScan.add(new BoolSetting.Builder()
         .name("Tránh nước và dung nham")
@@ -56,13 +56,13 @@ public class BaseScout extends Module {
         .name("Đánh dấu 5 khu vực tốt").defaultValue(true).build());
 
     private final Setting<SettingColor> bestFill = sgRender.add(new ColorSetting.Builder()
-        .name("Màu nền").defaultValue(new SettingColor(0, 255, 65, 55)).build());
+        .name("Màu nền").defaultValue(new SettingColor(255, 0, 0, 45)).build());
 
     private final Setting<SettingColor> bestLine = sgRender.add(new ColorSetting.Builder()
-        .name("Màu viền").defaultValue(new SettingColor(0, 255, 45, 230)).build());
+        .name("Màu viền chunk").defaultValue(new SettingColor(255, 0, 0, 240)).build());
 
     private final Setting<SettingColor> traceColor = sgRender.add(new ColorSetting.Builder()
-        .name("Màu trace").defaultValue(new SettingColor(0, 255, 90, 255)).build());
+        .name("Màu trace").defaultValue(new SettingColor(255, 40, 40, 255)).build());
 
     private final Map<Long, Candidate> scanned = new HashMap<>();
     private final List<Candidate> bestCandidates = new ArrayList<>();
@@ -72,7 +72,7 @@ public class BaseScout extends Module {
 
     public BaseScout() {
         super(AddonTemplate.CATEGORY, "tim-cho-xay-base",
-            "Loc kelp, amethyst, hang, to ong va khu vuc khong du rong; xep hang dat phang, thoang de xay base.");
+            "Tim khoang trong duoi long dat trong vung 30x30 va danh dau do chunk co the xay base.");
     }
 
     @Override
@@ -111,8 +111,8 @@ public class BaseScout extends Module {
                     if (candidate.rejected) {
                         info("Bo chunk [%d,%d]: %s", cx, cz, candidate.reason);
                     } else {
-                        info("Chunk [%d,%d] dat diem %d | phang %d | thoang %d/64",
-                            cx, cz, candidate.score, candidate.roughness, candidate.clearSamples);
+                        info("Tim thay khoang ngam chunk [%d,%d] | Y=%d | thoang %d/64",
+                            cx, cz, candidate.y, candidate.clearSamples);
                     }
                 }
             }
@@ -124,7 +124,7 @@ public class BaseScout extends Module {
             int count = Math.min(MAX_RESULTS, bestCandidates.size());
             for (int i = 0; i < count; i++) {
                 Candidate c = bestCandidates.get(i);
-                if (c.score > scoreLimit.get()) continue;
+                if (c.clearSamples < scoreLimit.get()) continue;
                 double x = (c.x << 4) + 8.0;
                 double z = (c.z << 4) + 8.0;
                 double half = TARGET_SIZE / 2.0;
@@ -133,7 +133,7 @@ public class BaseScout extends Module {
                     bestFill.get(), bestLine.get(), ShapeMode.Both, 0);
             }
         }
-        if (showTrace.get() && best.score <= scoreLimit.get()) {
+        if (showTrace.get() && best.clearSamples >= scoreLimit.get()) {
             double x = (best.x << 4) + 8.0;
             double z = (best.z << 4) + 8.0;
             event.renderer.line(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
@@ -142,16 +142,8 @@ public class BaseScout extends Module {
     }
 
     private Candidate evaluate(WorldChunk chunk, int cx, int cz) {
-        int min = Integer.MAX_VALUE;
-        int max = Integer.MIN_VALUE;
-        int fluids = 0;
-        int lowClearance = 0;
-        int clearSamples = 0;
-        int kelpHits = 0;
-        int amethystHits = 0;
-        int hiveHits = 0;
-        int roofHits = 0;
-        int samples = 0;
+        // Quet vung 30x30 quanh tam chunk. Moi diem tim mot khoang rong
+        // nam sau mat dat it nhat 8 block, co nen cung va 4 block chieu cao.
         int[][] offsets = new int[64][2];
         int index = 0;
         for (int x = -14; x <= 14; x += 4) {
@@ -162,73 +154,57 @@ public class BaseScout extends Module {
             }
         }
 
-        for (int[] offset : offsets) {
-            int x = (cx << 4) + offset[0];
-            int z = (cz << 4) + offset[1];
-            int surfaceY = mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z);
-            min = Math.min(min, surfaceY);
-            max = Math.max(max, surfaceY);
-            samples++;
+        int bestClear = 0;
+        int bestY = mc.world.getBottomY() + 8;
+        int bestFluids = Integer.MAX_VALUE;
+        int bottom = mc.world.getBottomY() + 5;
 
-            BlockPos surface = new BlockPos(x, surfaceY - 1, z);
-            BlockState floor = mc.world.getBlockState(surface);
-            BlockState feet = mc.world.getBlockState(surface.up());
-            BlockState head = mc.world.getBlockState(surface.up(2));
-            if (floor.getFluidState().isStill() || !floor.getFluidState().isEmpty()
-                || !feet.getFluidState().isEmpty()) fluids++;
-            if (!feet.isAir() || !head.isAir()) lowClearance++;
-            else clearSamples++;
+        // Tien hanh theo tung cao do de tim khoang ngầm co nhieu diem
+        // cung nam tren mot mat san tuong doi dong deu.
+        for (int y = bottom; y <= mc.world.getTopY() - 6; y += 2) {
+            int clear = 0;
+            int fluids = 0;
+            int floorHits = 0;
 
-            // Kiem tra cac khoi dac trung trong vung dat va duoi mat dat.
-            for (int y = Math.max(mc.world.getBottomY(), surfaceY - 28);
-                 y <= Math.min(mc.world.getTopY(), surfaceY + 2); y++) {
-                BlockState state = mc.world.getBlockState(new BlockPos(x, y, z));
-                if (state.isOf(Blocks.KELP) || state.isOf(Blocks.KELP_PLANT)) kelpHits++;
-                if (isAmethyst(state)) amethystHits++;
-                if (state.isOf(Blocks.BEE_NEST) || state.isOf(Blocks.BEEHIVE)) hiveHits++;
-            }
+            for (int[] offset : offsets) {
+                int x = (cx << 4) + offset[0];
+                int z = (cz << 4) + offset[1];
+                int surfaceY = mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z);
+                if (surfaceY - y < 8) continue;
 
-            // Neu co tran da/khong khi bi bi kin ngay tren mat dat, xem la khu vuc dang hang.
-            boolean roof = false;
-            for (int y = surfaceY + 1; y <= surfaceY + 12; y++) {
-                BlockState above = mc.world.getBlockState(new BlockPos(x, y, z));
-                if (above.isOpaque()) {
-                    roof = true;
-                    break;
+                BlockPos floorPos = new BlockPos(x, y - 1, z);
+                BlockState floor = mc.world.getBlockState(floorPos);
+                BlockState feet = mc.world.getBlockState(new BlockPos(x, y, z));
+                BlockState head = mc.world.getBlockState(new BlockPos(x, y + 1, z));
+                BlockState upper = mc.world.getBlockState(new BlockPos(x, y + 2, z));
+                BlockState top = mc.world.getBlockState(new BlockPos(x, y + 3, z));
+
+                boolean solidFloor = floor.isSolidBlock(mc.world, floorPos);
+                boolean openSpace = feet.isAir() && head.isAir() && upper.isAir() && top.isAir();
+                if (solidFloor) floorHits++;
+                if (solidFloor && openSpace) {
+                    clear++;
+                    if (!feet.getFluidState().isEmpty() || !head.getFluidState().isEmpty()) fluids++;
                 }
             }
-            if (roof) roofHits++;
+
+            if (clear > bestClear || (clear == bestClear && fluids < bestFluids)) {
+                bestClear = clear;
+                bestY = y;
+                bestFluids = fluids;
+            }
         }
 
-        int roughness = max - min;
-        int blockEntities = chunk.getBlockEntities().size();
-        int score = roughness * 3 + blockEntities * 5 + lowClearance * 3;
-        if (avoidFluids.get()) score += fluids * 12;
+        boolean rejected = bestClear < scoreLimit.get()
+            || (avoidFluids.get() && bestFluids > Math.max(2, bestClear / 8));
+        String reason = bestClear < scoreLimit.get()
+            ? "khong co khoang ngam du rong va thoang"
+            : (rejected ? "khoang ngam co qua nhieu nuoc/dung nham" : "");
 
-        String reason = "";
-        if (kelpHits > 0) reason = "co kelp / vung kelp";
-        else if (amethystHits > 0) reason = "co amethyst geode/tinh the";
-        else if (hiveHits > 0) reason = "co to ong / to ong nuoi";
-        else if (roofHits >= 13) reason = "dia hinh bi che tran, nghi la hang";
-        else if (fluids >= 8) reason = "qua nhieu nuoc/dung nham";
-        else if (clearSamples < 48) reason = "khong du khoang trong de xay";
-        else if (roughness > 12) reason = "mat dat qua doc/ghe ghom";
-
-        boolean rejected = !reason.isEmpty();
+        int score = 64 - bestClear + Math.max(0, bestFluids);
         if (rejected) score += 10000;
-        int centerY = mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, (cx << 4) + 8, (cz << 4) + 8);
-        return new Candidate(cx, cz, centerY, score, roughness, fluids, blockEntities,
-            clearSamples, rejected, reason);
-    }
-
-    private boolean isAmethyst(BlockState state) {
-        return state.isOf(Blocks.AMETHYST_BLOCK)
-            || state.isOf(Blocks.BUDDING_AMETHYST)
-            || state.isOf(Blocks.AMETHYST_CLUSTER)
-            || state.isOf(Blocks.SMALL_AMETHYST_BUD)
-            || state.isOf(Blocks.MEDIUM_AMETHYST_BUD)
-            || state.isOf(Blocks.LARGE_AMETHYST_BUD)
-            || state.isOf(Blocks.CALCITE);
+        return new Candidate(cx, cz, bestY, score, 0, bestFluids == Integer.MAX_VALUE ? 0 : bestFluids,
+            chunk.getBlockEntities().size(), bestClear, rejected, reason);
     }
 
     private void rebuildRanking() {
@@ -255,11 +231,11 @@ public class BaseScout extends Module {
             info("Chua tim thay khu vuc dat yeu cau. Hay di chuyen de tai them chunk.");
             return;
         }
-        info("Da loc %d chunk. Cac khu vuc tot nhat:", scanned.size());
+        info("Da quet %d chunk. Cac khoang ngam tot nhat:", scanned.size());
         for (int i = 0; i < bestCandidates.size(); i++) {
             Candidate c = bestCandidates.get(i);
-            info("#%d X=%d Y=%d Z=%d | Diem %d | Trong %d/64",
-                i + 1, (c.x << 4) + 8, c.y, (c.z << 4) + 8, c.score, c.clearSamples);
+            info("#%d X=%d Y=%d Z=%d | Khoang thoang %d/64",
+                i + 1, (c.x << 4) + 8, c.y, (c.z << 4) + 8, c.clearSamples);
         }
     }
 }
