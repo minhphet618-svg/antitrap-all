@@ -15,7 +15,7 @@ public class AddonTemplate extends MeteorAddon {
 
     @Override
     public void onInitialize() {
-        LOG.info("Initializing TimBaseAntoan");
+        LOG.info("Initializing PhongPhuNecon");
         Modules.get().add(new BaseScout());
         Modules.get().add(new EdgeTrapGuard());
     }
