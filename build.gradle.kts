@@ -13,6 +13,10 @@ base {
 
 repositories {
     maven {
+        name = "fabric"
+        url = uri("https://maven.fabricmc.net/")
+    }
+    maven {
         name = "meteor-maven"
         url = uri("https://maven.meteordev.org/releases")
     }
@@ -24,7 +28,7 @@ repositories {
 
 dependencies {
     minecraft(libs.minecraft)
-    mappings(loom.officialMojangMappings())
+    mappings("net.fabricmc:intermediary:1.21.11:v2")
     modImplementation(libs.fabric.loader)
     modImplementation(libs.meteor.client)
 }
