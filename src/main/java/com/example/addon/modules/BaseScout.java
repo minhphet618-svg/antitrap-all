@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.util.math.Box;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.chunk.WorldChunk;
 
 public class BaseScout extends Module {
@@ -52,7 +53,7 @@ public class BaseScout extends Module {
         double minZ = chunkZ * 16.0;
         Box chunkBox = new Box(
             minX, mc.world.getBottomY(), minZ,
-            minX + 16.0, mc.world.getTopY(), minZ + 16.0
+            minX + 16.0, mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, (chunkX << 4) + 8, (chunkZ << 4) + 8), minZ + 16.0
         );
 
         event.renderer.box(chunkBox, color.get(), color.get(), ShapeMode.Lines, 0);
