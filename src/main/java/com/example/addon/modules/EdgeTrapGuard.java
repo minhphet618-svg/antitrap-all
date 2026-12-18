@@ -86,7 +86,7 @@ public class EdgeTrapGuard extends Module {
 
     private void renderEdge(Render3DEvent event, double x, double z, WorldBorder border) {
         double y1 = Math.max(mc.world.getBottomY(), mc.player.getY() - 24);
-        double y2 = Math.min(mc.world.getTopY(), mc.player.getY() + 40);
+        double y2 = mc.player.getY() + 40;
         double halfLength = 24;
         double thickness = 0.35;
         double west = border.getBoundWest();
