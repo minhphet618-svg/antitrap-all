@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+// Build verification: live chunk scanning follows the player's travelled path.
 public class BaseScout extends Module {
     private static final int TARGET_SIZE = 30;
     private static final int MAX_RESULTS = 5;
