@@ -1,21 +1,17 @@
 package com.example.addon;
 
-import com.example.addon.modules.AntiTrap;
-import com.mojang.logging.LogUtils;
+import com.example.addon.modules.PvPBase;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
 import meteordevelopment.meteorclient.systems.modules.Category;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import org.slf4j.Logger;
 
 public class AddonTemplate extends MeteorAddon {
-    public static final Logger LOG = LogUtils.getLogger();
-    public static final Category CATEGORY = new Category("AntiTrap");
+    public static final Category CATEGORY = new Category("PvP");
 
     @Override
     public void onInitialize() {
-        LOG.info("Initializing AntiTrap addon");
-        Modules.get().add(new AntiTrap());
+        Modules.get().add(new PvPBase());
     }
 
     @Override
