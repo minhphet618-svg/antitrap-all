@@ -111,7 +111,7 @@ public class BaseScout extends Module {
                     if (candidate.rejected) {
                         info("Bo chunk [%d,%d]: %s", cx, cz, candidate.reason);
                     } else {
-                        info("Chunk [%d,%d] dat diem %d | phang %d | thoang %d/49",
+                        info("Chunk [%d,%d] dat diem %d | phang %d | thoang %d/64",
                             cx, cz, candidate.score, candidate.roughness, candidate.clearSamples);
                     }
                 }
@@ -152,12 +152,12 @@ public class BaseScout extends Module {
         int hiveHits = 0;
         int roofHits = 0;
         int samples = 0;
-        int[][] offsets = new int[49][2];
+        int[][] offsets = new int[64][2];
         int index = 0;
-        for (int x = 1; x < 16; x += SAMPLE_STEP) {
-            for (int z = 1; z < 16; z += SAMPLE_STEP) {
-                offsets[index][0] = x;
-                offsets[index][1] = z;
+        for (int x = -14; x <= 14; x += 4) {
+            for (int z = -14; z <= 14; z += 4) {
+                offsets[index][0] = 8 + x;
+                offsets[index][1] = 8 + z;
                 index++;
             }
         }
@@ -209,9 +209,9 @@ public class BaseScout extends Module {
         if (kelpHits > 0) reason = "co kelp / vung kelp";
         else if (amethystHits > 0) reason = "co amethyst geode/tinh the";
         else if (hiveHits > 0) reason = "co to ong / to ong nuoi";
-        else if (roofHits >= 10) reason = "dia hinh bi che tran, nghi la hang";
+        else if (roofHits >= 13) reason = "dia hinh bi che tran, nghi la hang";
         else if (fluids >= 8) reason = "qua nhieu nuoc/dung nham";
-        else if (clearSamples < 35) reason = "khong du khoang trong de xay";
+        else if (clearSamples < 48) reason = "khong du khoang trong de xay";
         else if (roughness > 12) reason = "mat dat qua doc/ghe ghom";
 
         boolean rejected = !reason.isEmpty();
@@ -258,7 +258,7 @@ public class BaseScout extends Module {
         info("Da loc %d chunk. Cac khu vuc tot nhat:", scanned.size());
         for (int i = 0; i < bestCandidates.size(); i++) {
             Candidate c = bestCandidates.get(i);
-            info("#%d X=%d Y=%d Z=%d | Diem %d | Trong %d/49",
+            info("#%d X=%d Y=%d Z=%d | Diem %d | Trong %d/64",
                 i + 1, (c.x << 4) + 8, c.y, (c.z << 4) + 8, c.score, c.clearSamples);
         }
     }
