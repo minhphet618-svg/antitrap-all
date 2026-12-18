@@ -74,7 +74,7 @@ public class AntiTrap extends Module {
     private boolean hasLastPosition;
 
     public AntiTrap() {
-        super(AddonTemplate.MOVEMENT_CATEGORY, "anti-trap",
+        super(AddonTemplate.MOVEMENT_CATEGORY, "GPhuAntiTrap",
             "Detects sustained collision and attempts a server-authoritative pearl or lobby fallback.");
     }
 
