@@ -1,5 +1,6 @@
 package com.example.addon;
 
+import com.example.addon.modules.AntiTrap;
 import com.example.addon.modules.BaseGuard;
 import com.example.addon.modules.EdgeTrapGuard;
 import com.mojang.logging.LogUtils;
@@ -18,6 +19,7 @@ public class AddonTemplate extends MeteorAddon {
         LOG.info("Initializing PhongPhuNecon");
         Modules.get().add(new BaseGuard());
         Modules.get().add(new EdgeTrapGuard());
+        Modules.get().add(new AntiTrap());
     }
 
     @Override
