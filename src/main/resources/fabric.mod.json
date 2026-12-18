@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "id": "addon-template",
+  "id": "timbaseantoan",
   "version": "${version}",
-  "name": "Addon Template",
-  "description": "An addon template for Meteor Client addons.",
+  "name": "TimBaseAntoan",
+  "description": "A Meteor Client addon with basic chunk inspection tools for base-location scouting.",
   "authors": [
-    "seasnail"
+    "minhphet618-svg"
   ],
   "contact": {
-    "sources": "https://github.com/MeteorDevelopment/meteor-addon-template"
+    "sources": "https://github.com/minhphet618-svg/antitrap-all"
   },
   "icon": "assets/template/icon.png",
   "environment": "client",
@@ -17,11 +17,8 @@
       "com.example.addon.AddonTemplate"
     ]
   },
-  "mixins": [
-    "addon-template.mixins.json"
-  ],
   "custom": {
-    "meteor-client:color": "225,25,25",
+    "meteor-client:color": "45,180,110",
     "modmenu": {
       "parent": {
         "id": "meteor-client"
@@ -29,8 +26,8 @@
     }
   },
   "depends": {
-    "java": ">=${jdk_version}",
-    "minecraft": "${minecraft_version}",
+    "java": ">=21",
+    "minecraft": ["${mc_version}"],
     "meteor-client": "*"
   }
 }
