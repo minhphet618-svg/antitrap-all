@@ -29,22 +29,41 @@ public class BaseScout extends Module {
     private static final int MAX_RESULTS = 5;
     private static final int SAMPLE_STEP = 4;
 
-    private final SettingGroup sgScan = settings.createGroup("Tìm vị trí");
+    private final SettingGroup sgRules = settings.createGroup("Quy tắc máy chủ");
+    private final SettingGroup sgScan = settings.createGroup("Phát hiện");
     private final SettingGroup sgRender = settings.createGroup("Hiển thị");
+    private final SettingGroup sgNotify = settings.createGroup("Thông báo");
 
     private final Setting<Integer> radius = sgScan.add(new IntSetting.Builder()
-        .name("Bán kính quét")
-        .description("Giới hạn quãng đường tính từ lúc bật. Quét chunk theo đường di chuyển, kể cả chunk đi lướt qua.")
-        .defaultValue(10000).min(128).sliderMax(100000).build());
+        .name("Phạm vi tìm kiếm")
+        .description("Giới hạn khoảng cách tìm kiếm tính từ vị trí bật module.")
+        .defaultValue(5000).min(128).sliderMax(10000).build());
 
     private final Setting<Integer> scoreLimit = sgScan.add(new IntSetting.Builder()
-        .name("Độ thoáng tối thiểu")
-        .description("Số điểm mẫu tối thiểu phải có khoang trống dưới lòng đất (trên 64).")
+        .name("Ngưỡng khoang trống")
+        .description("Số điểm mẫu tối thiểu có khoang trống dưới lòng đất (tối đa 64).")
         .defaultValue(48).min(16).sliderMax(64).build());
 
+    private final Setting<Integer> viewChunks = sgRules.add(new IntSetting.Builder()
+        .name("Tầm quét chunk").description("Số chunk xung quanh người chơi được kiểm tra theo từng lượt.")
+        .defaultValue(5).min(1).sliderMax(12).build());
+
+    private final Setting<Integer> scansPerTick = sgRules.add(new IntSetting.Builder()
+        .name("Chunk mỗi lượt").description("Giới hạn số chunk xử lý trong mỗi khung hình để giảm giật.")
+        .defaultValue(2).min(1).sliderMax(8).build());
+
     private final Setting<Boolean> avoidFluids = sgScan.add(new BoolSetting.Builder()
-        .name("Tránh nước và dung nham")
+        .name("Loại khu vực có chất lỏng").defaultValue(true).build());
+
+    private final Setting<Boolean> avoidBlockEntities = sgScan.add(new BoolSetting.Builder()
+        .name("Tránh chunk có block entity").description("Ưu tiên khu vực ít dấu hiệu công trình hoặc kho chứa.")
         .defaultValue(true).build());
+
+    private final Setting<Boolean> chatNotify = sgNotify.add(new BoolSetting.Builder()
+        .name("Thông báo kết quả trong chat").defaultValue(true).build());
+
+    private final Setting<Boolean> showLabels = sgRender.add(new BoolSetting.Builder()
+        .name("Hiện nhãn khu vực").defaultValue(true).build());
 
     private final Setting<Boolean> showDetails = sgScan.add(new BoolSetting.Builder()
         .name("Báo cáo kết quả")
@@ -70,6 +89,9 @@ public class BaseScout extends Module {
     private int originX, originZ;
     private boolean hasOrigin;
     private int lastChunkX = Integer.MIN_VALUE, lastChunkZ = Integer.MIN_VALUE;
+    private final List<int[]> scanOrder = new ArrayList<>();
+    private int orderCenterX = Integer.MIN_VALUE, orderCenterZ = Integer.MIN_VALUE;
+    private int scanCursor;
 
     public BaseScout() {
         super(AddonTemplate.CATEGORY, "tim-cho-xay-base",
@@ -83,6 +105,10 @@ public class BaseScout extends Module {
         hasOrigin = false;
         lastChunkX = Integer.MIN_VALUE;
         lastChunkZ = Integer.MIN_VALUE;
+        scanOrder.clear();
+        scanCursor = 0;
+        orderCenterX = Integer.MIN_VALUE;
+        orderCenterZ = Integer.MIN_VALUE;
     }
 
     @EventHandler
@@ -98,16 +124,24 @@ public class BaseScout extends Module {
             info("Bat dau loc vi tri trong ban kinh %d block. Di chuyen de tai chunk.", radius.get());
         }
 
-        if (cx != lastChunkX || cz != lastChunkZ) {
-            if (lastChunkX == Integer.MIN_VALUE) scanChunk(cx, cz);
-            else scanTravelledChunks(lastChunkX, lastChunkZ, cx, cz);
-            lastChunkX = cx;
-            lastChunkZ = cz;
+        // Arrow-style rolling scan: inspect nearby chunks in distance order.
+        if (cx != orderCenterX || cz != orderCenterZ || scanOrder.isEmpty()) {
+            rebuildScanOrder(cx, cz);
+            orderCenterX = cx;
+            orderCenterZ = cz;
+            scanCursor = 0;
         }
+        int budget = scansPerTick.get();
+        while (budget-- > 0 && scanCursor < scanOrder.size()) {
+            int[] pos = scanOrder.get(scanCursor++);
+            scanChunk(pos[0], pos[1]);
+        }
+        lastChunkX = cx;
+        lastChunkZ = cz;
 
         if (bestCandidates.isEmpty()) return;
         Candidate best = bestCandidates.get(0);
-        if (showBest.get()) {
+        if (showBest.get() || showLabels.get()) {
             int count = Math.min(MAX_RESULTS, bestCandidates.size());
             for (int i = 0; i < count; i++) {
                 Candidate c = bestCandidates.get(i);
@@ -116,7 +150,7 @@ public class BaseScout extends Module {
                 double z = (c.z << 4) + 8.0;
                 double half = TARGET_SIZE / 2.0;
                 double y = c.y + 0.04 + i * 0.01;
-                event.renderer.box(x - half, y, z - half, x + half, y + 0.15, z + half,
+                if (showBest.get()) event.renderer.box(x - half, y, z - half, x + half, y + 0.15, z + half,
                     bestFill.get(), bestLine.get(), ShapeMode.Both, 0);
             }
         }
@@ -128,7 +162,18 @@ public class BaseScout extends Module {
         }
     }
 
-    // Scan every chunk crossed between the previous and current player positions.
+    private void rebuildScanOrder(int centerX, int centerZ) {
+        scanOrder.clear();
+        int r = viewChunks.get();
+        for (int x = -r; x <= r; x++) {
+            for (int z = -r; z <= r; z++) scanOrder.add(new int[]{centerX + x, centerZ + z});
+        }
+        scanOrder.sort(Comparator.comparingInt(p -> {
+            int dx = p[0] - centerX, dz = p[1] - centerZ;
+            return dx * dx + dz * dz;
+        }));
+    }
+
     private void scanTravelledChunks(int x0, int z0, int x1, int z1) {
         int dx = Math.abs(x1 - x0);
         int dz = Math.abs(z1 - z0);
@@ -155,10 +200,9 @@ public class BaseScout extends Module {
         Candidate candidate = evaluate(chunk, cx, cz);
         scanned.put(chunkKey(cx, cz), candidate);
         rebuildRanking();
-        if (showDetails.get()) {
-            if (candidate.rejected) info("Bo chunk [%d,%d]: %s", cx, cz, candidate.reason);
-            else info("Tim thay khoang ngam chunk [%d,%d] | Y=%d | thoang %d/64",
-                cx, cz, candidate.y, candidate.clearSamples);
+        if (showDetails.get() && !candidate.rejected && chatNotify.get()) {
+            info("Tim thay khu vuc tiem nang: X=%d Y=%d Z=%d | diem %d/64",
+                (cx << 4) + 8, candidate.y, (cz << 4) + 8, candidate.clearSamples);
         }
     }
 
@@ -219,16 +263,19 @@ public class BaseScout extends Module {
             }
         }
 
+        int blockEntityCount = chunk.getBlockEntities().size();
         boolean rejected = bestClear < scoreLimit.get()
-            || (avoidFluids.get() && bestFluids > Math.max(2, bestClear / 8));
+            || (avoidFluids.get() && bestFluids > Math.max(2, bestClear / 8))
+            || (avoidBlockEntities.get() && blockEntityCount > 0);
         String reason = bestClear < scoreLimit.get()
             ? "khong co khoang ngam du rong va thoang"
-            : (rejected ? "khoang ngam co qua nhieu nuoc/dung nham" : "");
+            : (avoidFluids.get() && bestFluids > Math.max(2, bestClear / 8)
+                ? "co nuoc/dung nham" : (blockEntityCount > 0 ? "co block entity" : ""));
 
         int score = 64 - bestClear + Math.max(0, bestFluids);
         if (rejected) score += 10000;
         return new Candidate(cx, cz, bestY, score, 0, bestFluids == Integer.MAX_VALUE ? 0 : bestFluids,
-            chunk.getBlockEntities().size(), bestClear, rejected, reason);
+            blockEntityCount, bestClear, rejected, reason);
     }
 
     private void rebuildRanking() {
@@ -248,6 +295,9 @@ public class BaseScout extends Module {
 
     private record Candidate(int x, int z, int y, int score, int roughness, int fluids,
                              int blockEntities, int clearSamples, boolean rejected, String reason) {}
+
+    @Override
+    public String getInfoString() { return scanned.size() + " chunks"; }
 
     @Override
     public void onDeactivate() {
