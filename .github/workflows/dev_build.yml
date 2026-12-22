@@ -1,5 +1,5 @@
-name: Build AntiTrap JAR
-on: push
+name: Publish AntiTrap development release
+on: workflow_dispatch
 
 permissions:
   contents: write

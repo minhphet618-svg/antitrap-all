@@ -3,14 +3,14 @@
   "id": "antitrap",
   "version": "${version}",
   "name": "AntiTrap",
-  "description": "Meteor addon that attempts to escape when the player is trapped.",
+  "description": "Addon Meteor Client giúp thoát bẫy, cứu khi rơi và tránh mép world border.",
   "authors": ["minhphet618-svg"],
   "contact": {
     "sources": "https://github.com/minhphet618-svg/antitrap-all"
   },
   "environment": "client",
   "entrypoints": {
-    "meteor": ["com.example.addon.AddonTemplate"]
+    "meteor": ["com.example.addon.AntiTrapAddon"]
   },
   "custom": {
     "meteor-client:color": "35,160,220",
